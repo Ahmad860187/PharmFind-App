@@ -2,7 +2,7 @@
 
 PharmFind is a pharmacy ordering web app for Lebanon. Patients search for a medicine across Beirut pharmacies and order it for delivery or pickup, pharmacists manage their stock and approve orders (including prescription items), and drivers pick up and deliver them.
 
-Team project by students at the American University of Beirut, started in fall 2025. This repository is my fork of [han33-dotcom/PharmFind](https://github.com/han33-dotcom/PharmFind) and tracks the team's `main` branch.
+Built at the American University of Beirut, started in fall 2025.
 
 ## What it does
 
@@ -107,19 +107,3 @@ docs/             architecture, setup, schema and testing notes
 ```
 
 More detail is in [docs/](./docs/README.md), including the [architecture notes](./docs/ARCHITECTURE.md) and [database schema](./docs/backend/DATABASE_SCHEMA.md).
-
-## Team and my role
-
-Built by a team of AUB students:
-
-- [han33-dotcom](https://github.com/han33-dotcom): led the v1.0 MVP. Moved the services into `server/services`, implemented role-based auth and the pharmacist and driver order flows on the backend, added account recovery and management APIs, the integration tests, Playwright suite and CI, and reorganized the repo and docs.
-- [TheodoreALSammour](https://github.com/TheodoreALSammour): split the original single Express server into separate services and set up Docker, Docker Compose, Kubernetes manifests and a Jenkins pipeline (Jenkins was later removed from the repo).
-- [koumaira](https://github.com/koumaira): replaced the placeholder pharmacy and inventory data with real Beirut pharmacies.
-- Much of the initial frontend UI was generated with Lovable, then wired to the real backend by the team.
-
-My part ([Ahmad860187](https://github.com/Ahmad860187)):
-
-- Built the first backend: an Express API with bcrypt password hashing, JWT auth and email verification through Nodemailer, which the services were later split out of.
-- Designed the data layer that is still in use: the PostgreSQL schema (`server/database/schema.sql`) and seed data, the PostgreSQL adapter (`server/database/postgres.js`), the JSON file fallback (`server/database.js`) and the `setup-db` script. About 1,000 lines of these files are still mine according to `git blame`.
-- On the frontend, wrote the auth service (`src/services/auth.service.ts`), the email verification page and the API client changes that connected the UI to the backend.
-- Later connected the driver's available orders and active delivery pages to the backend.
