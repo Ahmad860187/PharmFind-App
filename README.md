@@ -1,6 +1,6 @@
 # PharmFind
 
-PharmFind is a pharmacy ordering web app for Lebanon. Patients search for a medicine across nearby pharmacies and order it for delivery or pickup, pharmacists manage their stock and approve orders (including prescription items), and drivers pick up and deliver them.
+PharmFind is a pharmacy ordering web app for Lebanon. Patients search for a medicine across Beirut pharmacies and order it for delivery or pickup, pharmacists manage their stock and approve orders (including prescription items), and drivers pick up and deliver them.
 
 Team project by students at the American University of Beirut, started in fall 2025. This repository is my fork of [han33-dotcom/PharmFind](https://github.com/han33-dotcom/PharmFind) and tracks the team's `main` branch.
 
