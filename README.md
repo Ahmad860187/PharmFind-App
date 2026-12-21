@@ -1,197 +1,109 @@
 # PharmFind
 
-PharmFind is a pharmacy ordering web application. It lets patients search medicines and place delivery or pickup orders, lets pharmacists manage a pharmacy and fulfill orders, and lets drivers complete deliveries. The current codebase is the `v1.0` MVP line: the first version intended to be treated as a real product baseline rather than a prototype.
+PharmFind is a pharmacy ordering web app for Lebanon. Patients search for a medicine across Beirut pharmacies and order it for delivery or pickup, pharmacists manage their stock and approve orders (including prescription items), and drivers pick up and deliver them.
 
-## What The Product Does
+Built at the American University of Beirut, started in fall 2025.
 
-PharmFind currently supports three operational roles:
+## What it does
 
-- `patient`: search medicines, browse pharmacy inventory, manage favorites and addresses, place orders, upload prescriptions, track orders, and reorder previous purchases
-- `pharmacist`: register a pharmacy, manage inventory, review incoming orders, and update fulfillment status
-- `driver`: view available deliveries, accept one active delivery at a time, and move it through pickup, transit, and delivered states
+There are three roles, each with its own protected set of pages:
 
-The application is designed around a marketplace-style flow:
+- **Patient**: search medicines, compare prices and stock across pharmacies, add items from one or more pharmacies to a cart, check out with a saved address, upload a prescription when an item needs one, track the order, keep favorites and reorder past purchases.
+- **Pharmacist**: register a pharmacy, manage its inventory (price, quantity, stock status), work through an incoming orders queue, review attached prescriptions and move orders through fulfillment.
+- **Driver**: see confirmed delivery orders that have no driver yet, accept one active delivery at a time, and mark it picked up, in transit and delivered.
 
-1. a patient searches for a medicine
-2. the patient chooses a pharmacy and adds items to cart
-3. checkout creates an order through the backend microservices
-4. a pharmacist reviews and confirms the order
-5. a driver accepts and completes the delivery
+Accounts support email verification, password reset and profile updates. In local development, verification and reset emails are printed to the console instead of being sent.
 
-## MVP Scope
+## How it works
 
-The current MVP is not a marketing shell. It includes actual working product flows and supporting engineering checks:
+```mermaid
+flowchart LR
+    UI["React + TypeScript SPA<br/>(contexts + service layer)"]
+    subgraph Services["Express services (one process each)"]
+        A["auth :4000"]
+        M["medicines :4001"]
+        P["pharmacies :4002"]
+        O["orders :4003"]
+        AD["addresses :4004"]
+        F["favorites :4005"]
+        RX["prescriptions :4006"]
+    end
+    DB[("PostgreSQL<br/>or local JSON files")]
+    UI -- "JWT in Authorization header" --> Services
+    Services --> DB
+```
 
-- API-backed patient checkout and order tracking
-- API-backed pharmacist order management and inventory management
-- API-backed driver assignment and delivery lifecycle
-- password reset and email verification flows
-- backend integration tests for critical service flows
-- browser E2E coverage for patient, pharmacist, and driver journeys
-- CI for lint, build, tests, and browser coverage
+- **Frontend** (`src/`): React 18, Vite and TypeScript with shadcn/ui components. State for the cart, orders, favorites, addresses and the current role lives in React contexts (`src/contexts`). All network calls go through `src/services`, and `src/services/api/config.ts` routes each endpoint prefix (`/auth`, `/orders`, `/prescriptions`, ...) to the right service URL. Routes are grouped by role behind an `AuthGate` (`src/app/routes`).
+- **Backend** (`server/`): seven small Express services in `server/services`, started together by `server/bin/microservices.js` or one at a time with `npm run start:<name>`. They share helpers in `server/lib` for JWT auth, CORS and security headers, per-IP rate limiting on login, registration and password reset, and environment validation that refuses to start in production without `JWT_SECRET`, `DATABASE_URL` and allowed origins.
+- **Data**: `server/lib/database.js` picks the storage adapter at startup. With `DATABASE_URL` set it uses PostgreSQL (`server/database/postgres.js`, schema in `server/database/schema.sql`, 12 tables, with order creation wrapped in a transaction). Without it, it falls back to JSON files in `server/data/`, seeded with sample Beirut pharmacies, which keeps local setup and tests free of external dependencies. The services share one database rather than owning separate ones.
+- **Order flow**: checkout creates an order with its items and a status history entry. The pharmacist who owns the pharmacy reviews it (and the prescription, if any) and updates its status. Once it is confirmed, delivery orders show up for drivers, and the orders service tracks assignment, pickup and delivery timestamps. Role checks happen server side on every pharmacist and driver endpoint.
 
-Useful MVP boundaries to know up front:
+## Testing and CI
 
-- the backend is microservices-first, not monolith-first
-- JSON storage is still available for local development and tests
-- PostgreSQL is supported when `DATABASE_URL` is configured
-- there is no production-grade admin console in the current MVP
-- Docker and Kubernetes assets exist, but wider production hardening is still an ongoing concern rather than a finished platform story
+- Frontend smoke tests with Vitest and Testing Library (`src/test`, `src/lib/formatters.test.ts`).
+- Backend integration tests with `node --test` (`server/tests/integration.test.mjs`) that start all seven services against the JSON store and run three cross-service flows: account recovery and settings, pharmacist inventory lifecycle, and a prescription order going from patient to pharmacist to driver.
+- Playwright end-to-end tests (`tests/e2e`) that drive the browser through checkout, pharmacist order acceptance, a full driver delivery and inventory edits.
+- GitHub Actions (`.github/workflows/ci.yml`) runs lint, build, all three test layers on every push and pull request.
 
-## Architecture At A Glance
+## Tech stack
 
-Frontend:
+React 18, TypeScript, Vite, Tailwind CSS, shadcn/ui (Radix), TanStack Query, React Router, Node.js, Express, PostgreSQL (`pg`), bcrypt, JSON Web Tokens, Nodemailer, Vitest, Playwright, Docker Compose, Kubernetes manifests, GitHub Actions.
 
-- React
-- TypeScript
-- Vite
-- Context-based state plus service-layer API access
+## Running it locally
 
-Backend microservices:
-
-- auth: `4000`
-- medicines: `4001`
-- pharmacies: `4002`
-- orders: `4003`
-- addresses: `4004`
-- favorites: `4005`
-- prescriptions: `4006`
-
-Data layer:
-
-- local JSON files by default for development and automated tests
-- PostgreSQL when `DATABASE_URL` is set
-
-Quality gates:
-
-- ESLint
-- frontend smoke tests with Vitest
-- backend integration tests
-- Playwright browser E2E flows
-- GitHub Actions CI
-
-## Repository Structure
-
-- `src/`: frontend application code
-- `server/`: backend microservices, shared server utilities, database adapters, and backend tests
-- `docs/`: product, architecture, setup, testing, and backend reference docs
-- `infra/`: Docker and Kubernetes deployment assets
-- `public/`: static frontend assets
-
-## Quick Start
-
-Prerequisites:
-
-- Node.js 20+
-- npm
-
-Install dependencies:
+Requires Node.js 20 or newer.
 
 ```bash
+# install frontend and backend dependencies
 npm install
 npm --prefix server install
-```
 
-Create the backend env file:
+# backend config (JSON storage and console emails by default)
+cp server/.env.example server/.env      # Windows: copy server\.env.example server\.env
 
-```bash
-cd server
-copy .env.example .env
-```
+# terminal 1: start all seven services on ports 4000-4006
+npm --prefix server start
 
-Start the backend:
-
-```bash
-cd server
-npm start
-```
-
-Start the frontend in a second terminal:
-
-```bash
-cd ..
+# terminal 2: start the frontend on http://localhost:8082
 npm run dev
 ```
 
-Open:
+Set `JWT_SECRET` in `server/.env` to any long random string. To use PostgreSQL instead of JSON files, set `DATABASE_URL` in the same file and run `npm --prefix server run setup-db` once to create the tables and seed data. The frontend needs no config for local work; `.env.example` lists the `VITE_*_API_URL` variables if the services run somewhere else.
 
-- [http://localhost:8082](http://localhost:8082)
+Checks:
 
-The default local setup expects:
+```bash
+npm run lint
+npm run build
+npm test              # Vitest smoke tests + backend integration tests
+npm run test:e2e      # Playwright (run `npx playwright install chromium` first)
+```
 
-- frontend origin: `http://localhost:8082`
-- backend services: `http://localhost:4000` through `http://localhost:4006`
+With Docker, the full stack (PostgreSQL, the seven services and an nginx-served frontend on http://localhost:5173) starts with:
 
-## Validation
+```bash
+JWT_SECRET=some-long-random-value docker compose up --build
+```
 
-Available commands:
+Kubernetes manifests for each service are in `infra/k8s`, with secrets expected in a `pharmfind-secrets` object (see `k8s-secrets.example.yaml`).
 
-- `npm run lint`
-- `npm run build`
-- `npm test`
-- `npm run test:e2e`
-- `npm run validate`
-- `npm run validate:quick`
+## Project structure
 
-Recommended workflow:
+```
+src/
+  app/            router, role-based AuthGate, providers
+  pages/          patient pages, plus pharmacist/ and driver/
+  contexts/       cart, orders, favorites, addresses, role
+  services/       typed API clients, one per backend service
+server/
+  services/       auth, medicines, pharmacies, orders, addresses, favorites, prescriptions
+  lib/            JWT auth, env validation, rate limiting, HTTP headers
+  database/       PostgreSQL adapter, schema.sql, seed.sql, setup script
+  database.js     JSON file adapter used for local dev and tests
+  tests/          backend integration tests
+tests/e2e/        Playwright browser flows
+infra/            nginx config and Kubernetes manifests
+docs/             architecture, setup, schema and testing notes
+```
 
-- use `npm run validate:quick` during normal development
-- use `npm run validate` before treating a branch as merge-ready
-
-What each command does:
-
-- `npm test`: frontend smoke tests plus backend integration tests
-- `npm run test:e2e`: Playwright browser flows against the real frontend and local microservices
-- `npm run validate`: full local merge gate
-
-## Setup Options
-
-Local development:
-
-- use `server/.env`
-- default to JSON storage
-- optionally enable PostgreSQL with `DATABASE_URL`
-
-Docker:
-
-- root `docker-compose.yml` runs the full MVP stack
-- frontend is served on `http://localhost:5173`
-- requires a root `JWT_SECRET` value before startup
-
-Kubernetes:
-
-- manifests live in [`infra/k8s`](./infra/k8s)
-- secrets are expected through `pharmfind-secrets`
-
-## Documentation Map
-
-Start here, depending on what you need:
-
-- [Documentation Index](./docs/README.md)
-- [Product Overview](./docs/PRODUCT_OVERVIEW.md)
-- [Architecture](./docs/ARCHITECTURE.md)
-- [Testing And Quality Gates](./docs/TESTING.md)
-- [Quick Start](./docs/guides/QUICK_START.md)
-- [Full Local Setup](./docs/guides/SETUP.md)
-- [Docker Guide](./docs/guides/DOCKER.md)
-- [Microservices Guide](./docs/guides/MICROSERVICES_SETUP.md)
-- [Backend Services README](./server/README.md)
-- [Infrastructure README](./infra/README.md)
-
-Backend reference docs:
-
-- [Backend Integration](./docs/backend/BACKEND_INTEGRATION.md)
-- [Database Schema](./docs/backend/DATABASE_SCHEMA.md)
-- [Email Verification](./docs/backend/EMAIL_VERIFICATION.md)
-- [PostgreSQL Migration](./docs/backend/POSTGRES_MIGRATION.md)
-
-## Contribution Standard
-
-Contributor expectations are documented in [CONTRIBUTING.md](./CONTRIBUTING.md).
-
-In short, new work is expected to be:
-
-- API-backed where the feature is real product behavior
-- correctly role-protected
-- covered by tests where the change affects behavior
-- validated through lint, build, and automated checks before merge
+More detail is in [docs/](./docs/README.md), including the [architecture notes](./docs/ARCHITECTURE.md) and [database schema](./docs/backend/DATABASE_SCHEMA.md).
